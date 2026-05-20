@@ -9,11 +9,27 @@ export interface AppConfig {
 
 let config: AppConfig = { ...DEFAULT_CONFIG };
 
+function normalizeConfig(value: unknown): AppConfig {
+  const normalized: AppConfig = { ...DEFAULT_CONFIG };
+
+  if (typeof value !== "object" || value === null) {
+    return normalized;
+  }
+
+  const parsed = value as Record<string, unknown>;
+
+  if (typeof parsed.ttl === "number" || parsed.ttl === null) {
+    normalized.ttl = parsed.ttl;
+  }
+
+  return normalized;
+}
+
 async function loadConfig(): Promise<void> {
   try {
     if (await exists(CONFIG_FILE)) {
       const content = await Deno.readTextFile(CONFIG_FILE);
-      config = JSON.parse(content) as AppConfig;
+      config = normalizeConfig(JSON.parse(content));
     }
   } catch {
     config = { ...DEFAULT_CONFIG };
