@@ -65,13 +65,23 @@ if (isNaN(port)) {
   Deno.exit(1);
 }
 
-const ttlSeconds = Number(flags.ttl);
 const setOptions: SetOptions = {};
 
-if (!isNaN(ttlSeconds)) {
-  setOptions.ttlMs = ttlSeconds * 1000;
-} else if (flags.ttl === "never") {
-  setOptions.ttlMs = null;
+if (flags.ttl !== undefined) {
+  const ttlValue = flags.ttl as string;
+
+  if (ttlValue === "never") {
+    setOptions.ttlMs = null;
+  } else {
+    const ttlSeconds = Number(ttlValue);
+
+    if (!isNaN(ttlSeconds)) {
+      setOptions.ttlMs = ttlSeconds * 1000;
+    } else {
+      console.log("Invalid --ttl value. Use a number (seconds) or 'never'");
+      Deno.exit(1);
+    }
+  }
 }
 
 const baseURL = new URL(flags.origin);
