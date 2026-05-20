@@ -1,10 +1,11 @@
 import { log, LogLevel } from "./logger.ts";
 import type { Cache } from "./caches/index.ts";
 import { green, red } from "@std/fmt/colors";
+import { SetOptions } from "./caches/Cache.d.ts";
 
 const CACHEABLES_METHODS = ["GET", "HEAD"];
 
-export function createHandler(baseURL: URL, caches: Cache[]) {
+export function createHandler(baseURL: URL, caches: Cache[], setOptions?: SetOptions) {
   return async (req: Request) => {
     const init = performance.now();
 
@@ -31,11 +32,17 @@ export function createHandler(baseURL: URL, caches: Cache[]) {
 
     // Searchs for a cached response
     for (let i = 0; i < caches.length; i++) {
-      const cacheResponse = await caches[i].get(destinyUrl);
-      if (!cacheResponse) continue;
+      const cacheResult = await caches[i].get(destinyUrl);
+      if (!cacheResult) continue;
 
-      for (let j = 0; j < i; j++) {
-        await caches[j].set(destinyUrl, cacheResponse);
+      const { response: cacheResponse, expiresAt } = cacheResult;
+
+      if (i > 0) {
+        await Promise.all(
+          caches.slice(0, i).map(cache =>
+            cache.set(destinyUrl, cacheResponse, { ...setOptions, expiresAt })
+          ),
+        );
       }
 
       const cloned = cacheResponse.clone();
@@ -65,7 +72,7 @@ export function createHandler(baseURL: URL, caches: Cache[]) {
     const upstreamRequest = new Request(destinyUrl, req);
     const fetchResponse = await fetch(upstreamRequest);
     await Promise.all(
-      caches.map((cache) => cache.set(destinyUrl, fetchResponse)),
+      caches.map((cache) => cache.set(destinyUrl, fetchResponse, setOptions)),
     );
 
     const cloned = fetchResponse.clone();

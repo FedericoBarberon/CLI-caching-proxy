@@ -3,11 +3,13 @@ import type { CacheClass } from "./caches/index.ts";
 import { parseArgs } from "@std/cli/parse-args";
 import { createHandler } from "./handler.ts";
 import { log, LogLevel, setCurrentLevel } from "./logger.ts";
+import { SetOptions } from "./caches/Cache.d.ts";
+import { initConfig, updateConfig } from "./config.ts";
 
 const caches: CacheClass[] = [MemoryCache, FsCache];
 
 const flags = parseArgs(Deno.args, {
-  string: ["port", "origin"],
+  string: ["port", "origin", "ttl", "ttl-default"],
   boolean: ["clear-cache", "debug"],
   alias: {
     port: "p",
@@ -16,13 +18,36 @@ const flags = parseArgs(Deno.args, {
   default: { port: 3000 },
 });
 
+await initConfig();
+
 if (flags.debug) {
   setCurrentLevel(LogLevel.DEBUG);
   log(LogLevel.DEBUG, "Debug mode enabled");
 }
 
+if (flags["ttl-default"]) {
+  const value = flags["ttl-default"] as string;
+
+  if (value === "never") {
+    await updateConfig({ ttl: null });
+    log(LogLevel.INFO, "Updated default TTL to never expire");
+    Deno.exit(0);
+  }
+
+  const ttlDefaultSeconds = Number(value);
+  if (!isNaN(ttlDefaultSeconds)) {
+    await updateConfig({ ttl: ttlDefaultSeconds });
+    log(LogLevel.INFO, `Updated default TTL to ${ttlDefaultSeconds}s`);
+    Deno.exit(0);
+  } else {
+    console.log("Invalid --ttl-default value. Use a number (seconds) or 'never'");
+    Deno.exit(1);
+  }
+}
+
 if (flags["clear-cache"]) {
   await Promise.all(caches.map((cache) => cache.clearAll()));
+  log(LogLevel.INFO, "Cache successfully cleared");
   Deno.exit(0);
 }
 
@@ -40,6 +65,15 @@ if (isNaN(port)) {
   Deno.exit(1);
 }
 
+const ttlSeconds = Number(flags.ttl);
+const setOptions: SetOptions = {};
+
+if (!isNaN(ttlSeconds)) {
+  setOptions.ttlMs = ttlSeconds * 1000;
+} else if (flags.ttl === "never") {
+  setOptions.ttlMs = null;
+}
+
 const baseURL = new URL(flags.origin);
 
 const cachesInstances = caches.map((Cache) => new Cache());
@@ -48,4 +82,4 @@ Deno.serve({
   onListen: ({ port, hostname }) => {
     log(LogLevel.INFO, "Server started on", `${hostname}:${port}`);
   },
-}, createHandler(baseURL, cachesInstances));
+}, createHandler(baseURL, cachesInstances, setOptions));

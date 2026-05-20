@@ -1,6 +1,8 @@
 {
   "tasks": {
-    "dev": "deno run --watch -NRW src/main.ts --debug --origin='https://jsonplaceholder.typicode.com/'"
+    "dev": "deno run --watch -NRW src/main.ts --debug --origin='https://jsonplaceholder.typicode.com/' --ttl=60",
+    "clear": "deno run -NRW src/main.ts --clear-cache",
+    "build": "deno compile -NRW -o proxy-cache src/main.ts"
   },
   "imports": {
     "@std/cli": "jsr:@std/cli@^1.0.28",

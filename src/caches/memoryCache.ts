@@ -1,35 +1,60 @@
-import { Cache, SetOptions } from "./Cache.d.ts";
+import { Cache, SetOptions, CacheResult } from "./Cache.d.ts";
 import { log, LogLevel } from "../logger.ts";
 import { hashRequest } from "../utils/hashRequest.ts";
+import { calculateExpiresAt, isExpired } from "../utils/ttl.ts";
+import { green, red, yellow } from "@std/fmt/colors";
+
+type MemoryCacheEntry = {
+  response: Response,
+  expiresAt: number | null,
+}
 
 export class MemoryCache implements Cache {
-  private cache: Map<string, Response>;
+  private cache: Map<string, MemoryCacheEntry>;
 
   constructor() {
     this.cache = new Map();
   }
 
-  async get(request: RequestInfo | URL): Promise<Response | null> {
+  async get(request: RequestInfo | URL): Promise<CacheResult> {
     const hashedRequest = await hashRequest(request);
-    const entry = this.cache.get(hashedRequest) ?? null;
+    const entry = this.cache.get(hashedRequest);
 
-    log(
-      LogLevel.DEBUG,
-      "memory-cache get",
-      hashedRequest,
-      entry ? "HIT" : "MISS",
-    );
+    if (!entry) {
+      log(LogLevel.DEBUG, "memory-cache get", hashedRequest, red("MISS"));
+      return null;
+    }
 
-    return entry;
+    if (isExpired(entry.expiresAt)) {
+      log(LogLevel.DEBUG, "memory-cache get", hashedRequest, yellow("EXPIRED"));
+      log(LogLevel.DEBUG, "memory-cache delete", hashedRequest);
+      this.cache.delete(hashedRequest);
+      return null;
+    }
+
+    log(LogLevel.DEBUG, "memory-cache get", hashedRequest, green("HIT"));
+    return {
+      response: entry.response,
+      expiresAt: entry.expiresAt,
+    };
   }
 
   async set(
     request: RequestInfo | URL,
     response: Response,
-    _options?: SetOptions,
+    options?: SetOptions,
   ): Promise<void> {
     const hashedRequest = await hashRequest(request);
-    this.cache.set(hashedRequest, response.clone());
+
+    let expiresAt = options?.expiresAt;
+    if (expiresAt === undefined) {
+      expiresAt = calculateExpiresAt(options?.ttlMs);
+    }
+
+    this.cache.set(hashedRequest, {
+      response: response.clone(),
+      expiresAt,
+    });
 
     log(
       LogLevel.DEBUG,
@@ -50,3 +75,4 @@ export class MemoryCache implements Cache {
     return Promise.resolve();
   }
 }
+
