@@ -1,10 +1,15 @@
 export interface CacheClass {
-  new (): Cache;
+  new(): Cache;
   clearAll(): Promise<void>;
 }
 
+export type CacheResult = {
+  response: Response;
+  expiresAt: number | null;
+} | null;
+
 export interface Cache {
-  get(request: RequestInfo | URL): Promise<Response | null>;
+  get(request: RequestInfo | URL): Promise<CacheResult>;
   set(
     request: RequestInfo | URL,
     value: Response,
@@ -14,5 +19,6 @@ export interface Cache {
 }
 
 export interface SetOptions {
-  ttl?: number;
+  ttlMs?: number | null;
+  expiresAt?: number | null;
 }
