@@ -35,12 +35,14 @@ if (flags["ttl-default"]) {
   }
 
   const ttlDefaultSeconds = Number(value);
-  if (!isNaN(ttlDefaultSeconds)) {
+  if (Number.isFinite(ttlDefaultSeconds) && ttlDefaultSeconds >= 0) {
     await updateConfig({ ttl: ttlDefaultSeconds });
     log(LogLevel.INFO, `Updated default TTL to ${ttlDefaultSeconds}s`);
     Deno.exit(0);
   } else {
-    console.log("Invalid --ttl-default value. Use a number (seconds) or 'never'");
+    console.log(
+      "Invalid --ttl-default value. Use a non-negative number (seconds) or 'never'",
+    );
     Deno.exit(1);
   }
 }
