@@ -28,7 +28,7 @@ export class FsCache implements Cache {
     const metadataString = await Deno.readTextFile(join(dirPath, METADATA_FILENAME));
     const metadata = parseMetadata(metadataString);
 
-    if (metadata.expiresAt !== null && isExpired(metadata.expiresAt)) {
+    if (metadata.expiresAt === undefined || (metadata.expiresAt !== null && isExpired(metadata.expiresAt))) {
       log(LogLevel.DEBUG, "fs-cache get", hashedRequest, yellow("EXPIRED"));
       log(LogLevel.DEBUG, "fs-cache delete", hashedRequest);
       Deno.remove(dirPath, { recursive: true }).catch(() => { });
