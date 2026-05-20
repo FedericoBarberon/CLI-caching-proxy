@@ -5,9 +5,10 @@ const HEADER_EXPIRES_AT = "X-Cache-Expires-At";
 export function calculateExpiresAt(ttlMs?: number | null): number | null {
   if (ttlMs === null) return null;
   const configTtlSeconds = getConfig().ttl;
-  const effectiveTtlMs = ttlMs ?? (configTtlSeconds ? configTtlSeconds * 1000 : null);
+  const effectiveTtlMs =
+    ttlMs ?? (configTtlSeconds !== null && configTtlSeconds !== undefined ? configTtlSeconds * 1000 : null);
   if (effectiveTtlMs === null) return null;
-  return effectiveTtlMs ? Date.now() + effectiveTtlMs : null;
+  return Date.now() + effectiveTtlMs;
 }
 
 export function isExpired(expiresAt?: number | null): boolean {
